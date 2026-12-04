@@ -4,8 +4,9 @@
  */
 
 import { apiClient } from '../client'
+import type { BillingMode, ChannelStatus, BillingModelSource } from '@/constants/channel'
 
-export type BillingMode = 'token' | 'per_request' | 'image'
+export type { BillingMode } from '@/constants/channel'
 
 export interface PricingInterval {
   id?: number
@@ -15,9 +16,27 @@ export interface PricingInterval {
   input_price: number | null
   output_price: number | null
   cache_write_price: number | null
+  cache_write_1h_price?: number | null
+  cache_write_12h_price?: number | null
   cache_read_price: number | null
+  input_multiplier: number | null
+  output_multiplier: number | null
+  cache_write_multiplier: number | null
+  cache_read_multiplier: number | null
   per_request_price: number | null
   sort_order: number
+}
+
+export interface ChannelTimePricingPeriod {
+  start_time: string
+  end_time: string
+  multiplier: number
+}
+
+export interface ChannelTimePricing {
+  timezone: string
+  weekdays_only?: boolean
+  periods: ChannelTimePricingPeriod[]
 }
 
 export interface ChannelModelPricing {
@@ -28,10 +47,18 @@ export interface ChannelModelPricing {
   input_price: number | null
   output_price: number | null
   cache_write_price: number | null
+  cache_write_1h_price?: number | null
+  cache_write_12h_price?: number | null
   cache_read_price: number | null
+  fast_multiplier?: number | null
+  flex_multiplier?: number | null
+  ultrafast_multiplier?: number | null
+  reasoning_effort_multipliers?: Record<string, number> | null
+  image_input_price: number | null
   image_output_price: number | null
   per_request_price: number | null
   intervals: PricingInterval[]
+  time_pricing: ChannelTimePricing | null
 }
 
 export interface AccountStatsPricingRule {
@@ -46,8 +73,8 @@ export interface Channel {
   id: number
   name: string
   description: string
-  status: string
-  billing_model_source: string // "requested" | "upstream"
+  status: ChannelStatus
+  billing_model_source: BillingModelSource
   restrict_models: boolean
   features_config?: Record<string, unknown>
   group_ids: number[]
@@ -152,8 +179,12 @@ export interface ModelDefaultPricing {
   input_price?: number    // per-token price
   output_price?: number
   cache_write_price?: number
+  cache_write_1h_price?: number | null
+  cache_write_12h_price?: number | null
   cache_read_price?: number
+  image_input_price?: number
   image_output_price?: number
+  reasoning_effort_multipliers?: Record<string, number> | null
 }
 
 export async function getModelDefaultPricing(model: string): Promise<ModelDefaultPricing> {
@@ -163,5 +194,19 @@ export async function getModelDefaultPricing(model: string): Promise<ModelDefaul
   return data
 }
 
-const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing }
+export interface SyncPricingModelsResult {
+  models: string[]
+}
+
+/**
+ * Fetch the latest model names from the LiteLLM pricing catalog for the given platform
+ */
+export async function syncPricingModels(platform: string): Promise<SyncPricingModelsResult> {
+  const { data } = await apiClient.get<SyncPricingModelsResult>('/admin/channels/pricing/sync-models', {
+    params: { platform }
+  })
+  return data
+}
+
+const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing, syncPricingModels }
 export default channelsAPI
